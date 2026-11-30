@@ -15,6 +15,9 @@ from tests.conftest import new_phone, setup_business
 
 def seed_money(db: Session, biz_id: str, today: date | None = None) -> None:
     today = today or date.today()
+    # Anchor on day 15 or earlier so payments 30 days apart fall in three different months
+    # (on the 30th or 31st, two of them would land in the same month).
+    today = today.replace(day=min(today.day, 15))
     biz = db.get(Business, biz_id)
     assert biz is not None
     ev = f.evidence(db, biz, "aa_fetch", "aa:mock")

@@ -1,6 +1,8 @@
 """Reset the local database and load the Sandbox demo (3 Indore businesses + fraud script).
 
 Usage: uv run python -m scripts.seed_demo --reset-database   (refuses APP_ENV=production)
+       uv run python -m scripts.seed_demo --if-empty   (hosted demo: seeds only an empty database,
+                                                       never erases; used when DEMO_SEED=true)
        (the friend's first ₹1 attempt is played and Raju's passport issued: on hold)
 """
 
@@ -22,6 +24,9 @@ def main() -> None:
     # even on a server where real keys are set. Seeded businesses use the simulated gateway.
     s.ai_provider = s.fallback_ai_provider = "mock"
     s.whatsapp_provider = s.sms_provider = s.kyc_provider = s.aa_provider = "mock"
+    if "--if-empty" in sys.argv:
+        _seed_if_empty(s)
+        return
     if s.app_env == "production":
         raise SystemExit("refusing to reset a production database")
     if "--reset-database" not in sys.argv:
@@ -35,7 +40,30 @@ def main() -> None:
         db.commit()
     finally:
         db.close()
-    base = s.public_base_url.rstrip("/")
+    _report(s.public_base_url, out)
+
+
+def _seed_if_empty(s: object) -> None:
+    """Load the Sandbox demo only into a database with no businesses yet. Never deletes."""
+    from sqlalchemy import func, select
+
+    from app.db.models import Business
+
+    command.upgrade(Config("alembic.ini"), "head")
+    db = _session_factory()()
+    try:
+        if db.execute(select(func.count(Business.id))).scalar_one():
+            print("demo seed skipped: the database already has businesses")
+            return
+        out = demo.seed_all(db)
+        db.commit()
+    finally:
+        db.close()
+    _report(str(getattr(s, "public_base_url", "")), out)
+
+
+def _report(public_base_url: str, out: dict[str, object]) -> None:
+    base = public_base_url.rstrip("/")
     fraud = out["fraud"]
     assert isinstance(fraud, dict)
     print(json.dumps(out, indent=2, ensure_ascii=False))
