@@ -1,6 +1,6 @@
 # Progress
 
-Current: none; F58-F68 complete
+Current: none; F58-F69 complete
 
 Submission cut: F01 to F27 by 30 Nov 2026, 6:00 PM IST.
 
@@ -77,3 +77,4 @@ Submission cut: F01 to F27 by 30 Nov 2026, 6:00 PM IST.
 - [x] F66 Passport history: the band over time for the owner and the lender (`feat/f66-passport-history`)
 - [x] F67 Demo seed and script show F58-F66 (credit books, cash, registration, proven age, address proof, history, women helpers) (`feat/f67-demo-seed`)
 - [x] F68 Modern UI refresh: design tokens, shared components, redesigned Welcome, Home, Passport and lender screens (`feat/f68-modern-ui`)
+- [x] F69 Railway deploy: one image for web and API, worker from the same image, empty-database demo seed (`feat/f69-railway-deploy`)

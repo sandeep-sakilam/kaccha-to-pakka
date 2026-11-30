@@ -3,6 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,6 +18,16 @@ class Settings(BaseSettings):
     field_encryption_key: str = ""
     passport_signing_key: str = ""
     jobs_inline: bool = False  # run background jobs in-process (tests, e2e, single-box demo)
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg_driver(cls, v: str) -> str:
+        """Hosting platforms (Railway, Heroku) give postgres:// or postgresql:// URLs; the app
+        talks to Postgres through psycopg 3."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix) :]
+        return v
 
     # Adapter selection ("mock" or "real"); real adapters also need their keys.
     ai_provider: str = "auto"
