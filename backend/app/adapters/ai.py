@@ -382,6 +382,24 @@ class GeminiAI:
         return self._generate([{"text": system + "\n\n" + prompt}], json_mode=False)
 
 
+ANTHROPIC_MAX_TOKENS = 16000
+# A reply that was declined or cut off is not an answer: fail so the gateway falls back.
+ANTHROPIC_BAD_STOPS = {"refusal": "declined", "max_tokens": "cut off at the token limit"}
+
+
+def _anthropic_text(body: Any) -> str:
+    """The reply's first text block; current models may open with a thinking block."""
+    if not isinstance(body, dict):
+        raise AdapterError("anthropic: reply was not a JSON object")
+    stop = body.get("stop_reason")
+    if stop in ANTHROPIC_BAD_STOPS:
+        raise AdapterError(f"anthropic: reply {ANTHROPIC_BAD_STOPS[stop]}")
+    for block in body.get("content") or []:
+        if isinstance(block, dict) and block.get("type") == "text" and block.get("text"):
+            return str(block["text"])
+    raise AdapterError("anthropic: reply had no text")
+
+
 class AnthropicAI:
     name = "anthropic"
     sandbox = False
@@ -405,15 +423,16 @@ class AnthropicAI:
                 "/v1/messages",
                 json={
                     "model": self.s.anthropic_model,
-                    "max_tokens": 4096,
+                    "max_tokens": ANTHROPIC_MAX_TOKENS,
                     "system": system,
                     "messages": [{"role": "user", "content": content}],
                 },
             )
             res.raise_for_status()
-            return str(res.json()["content"][0]["text"])
-        except (httpx.HTTPError, KeyError, IndexError, ValueError) as exc:
+            body = res.json()
+        except (httpx.HTTPError, ValueError) as exc:
             raise AdapterError(f"anthropic: {_why(exc)}") from exc
+        return _anthropic_text(body)
 
     def extract_ledger(self, image: bytes, mime: str) -> LedgerExtraction:
         text = self._messages(

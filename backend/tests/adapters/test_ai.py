@@ -179,7 +179,7 @@ def test_documents_through_every_real_adapter_and_the_gateway() -> None:
         )
 
     def ant(req: httpx.Request) -> httpx.Response:
-        return httpx.Response(200, json={"content": [{"text": json.dumps(DOC)}]})
+        return httpx.Response(200, json={"content": [{"type": "text", "text": json.dumps(DOC)}]})
 
     s = SarvamAI(_settings(), _client(httpx.MockTransport(sarvam), "https://api.sarvam.ai"))
     g = GeminiAI(_settings(), _client(httpx.MockTransport(gem), "https://g"))
@@ -195,3 +195,50 @@ def test_documents_through_every_real_adapter_and_the_gateway() -> None:
     res = gw.extract_document(document_png(DOC), "image/png")
     assert res.value.doc_type == "electricity_bill"
     assert gw.calls == ["mock.extract_document", "mock.extract_document"]
+
+
+def _anthropic(body: dict[str, object]) -> AnthropicAI:
+    def handle(req: httpx.Request) -> httpx.Response:
+        assert json.loads(req.content)["max_tokens"] == 16000
+        return httpx.Response(200, json=body)
+
+    return AnthropicAI(_settings(), _client(httpx.MockTransport(handle), "https://a"))
+
+
+def test_anthropic_skips_a_leading_thinking_block() -> None:
+    a = _anthropic(
+        {
+            "stop_reason": "end_turn",
+            "content": [
+                {"type": "thinking", "thinking": "Reading the page...", "signature": "x"},
+                {"type": "text", "text": json.dumps(PAGE)},
+            ],
+        }
+    )
+    assert a.extract_ledger(b"i", "image/png").page_total_paise == 400000
+
+
+@pytest.mark.parametrize(
+    ("body", "why"),
+    [
+        ({"stop_reason": "refusal", "content": []}, "declined"),
+        (
+            {"stop_reason": "max_tokens", "content": [{"type": "text", "text": '{"entr'}]},
+            "cut off",
+        ),
+        (
+            {"stop_reason": "end_turn", "content": [{"type": "thinking", "thinking": "."}]},
+            "no text",
+        ),
+    ],
+)
+def test_anthropic_bad_replies_are_failures(body: dict[str, object], why: str) -> None:
+    with pytest.raises(AdapterError, match=why):
+        _anthropic(body).extract_ledger(b"i", "image/png")
+
+
+def test_gateway_moves_on_when_anthropic_declines() -> None:
+    gw = AIGateway(primary=_anthropic({"stop_reason": "refusal", "content": []}), fallback=MockAI())
+    res = gw.extract_ledger(ledger_png(PAGE), "image/png")
+    assert res.value.page_total_paise == 400000
+    assert gw.calls == ["anthropic.extract_ledger", "mock.extract_ledger"]
