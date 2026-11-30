@@ -1,6 +1,6 @@
 # Progress
 
-Current: none; F58-F70 complete
+Current: none; F58-F71 complete
 
 Submission cut: F01 to F27 by 30 Nov 2026, 6:00 PM IST.
 
@@ -79,3 +79,4 @@ Submission cut: F01 to F27 by 30 Nov 2026, 6:00 PM IST.
 - [x] F68 Modern UI refresh: design tokens, shared components, redesigned Welcome, Home, Passport and lender screens (`feat/f68-modern-ui`)
 - [x] F69 Railway deploy: one image for web and API, worker from the same image, empty-database demo seed (`feat/f69-railway-deploy`)
 - [x] F70 Fallback reader replies: read the first text block, treat a declined or cut-off reply as a failure so the fallback chain continues (`feat/f70-anthropic-text-block`)
+- [x] F71 Shared photo storage: photos kept encrypted in PostgreSQL so a separate worker can read them (`feat/f71-db-storage`)

@@ -2,6 +2,7 @@ from datetime import date
 from typing import Any
 
 import pytest
+from sqlalchemy.orm import Session
 
 from app.adapters.account_aggregator import AAAccount, AATransaction, MockAccountAggregator
 from app.adapters.errors import AdapterError
@@ -9,7 +10,7 @@ from app.adapters.kyc import MockKYC
 from app.adapters.messaging import MockWhatsApp
 from app.adapters.payments import MockPaymentGateway
 from app.adapters.registry import build_adapters
-from app.adapters.storage import LocalStorage, MemoryStorage
+from app.adapters.storage import DbStorage, LocalStorage, MemoryStorage
 from app.core.config import Settings
 from app.core.money import format_inr, to_paise
 
@@ -97,8 +98,8 @@ def test_kyc_mock() -> None:
     assert k.verify_pan("ABCDE1234X", "x").registered_name == "SOMEONE ELSE"
 
 
-def test_storage(tmp_path: object) -> None:
-    for st in (MemoryStorage(), LocalStorage(str(tmp_path))):
+def test_storage(tmp_path: object, db: Session) -> None:
+    for st in (MemoryStorage(), LocalStorage(str(tmp_path)), DbStorage(lambda: db)):
         st.put("a/b.bin", b"123")
         assert st.get("a/b.bin") == b"123" and st.exists("a/b.bin")
         st.delete("a/b.bin")
@@ -115,3 +116,24 @@ def test_money() -> None:
     assert format_inr(4000000) == "₹40,000"
     with pytest.raises(ValueError):
         to_paise("abc")
+
+
+def test_db_storage_is_encrypted_and_shared(db: Session) -> None:
+    """The worker reads what the app wrote, through the database; the bytes at rest are not
+    the photo."""
+    from app.db.models import StoredObject
+
+    app_side, worker_side = DbStorage(lambda: db), DbStorage(lambda: db)
+    app_side.put("evidence/x.jpg", b"\xff\xd8 ledger photo", "image/jpeg")
+    app_side.put("evidence/x.jpg", b"\xff\xd8 retaken", "image/jpeg")
+    assert worker_side.get("evidence/x.jpg") == b"\xff\xd8 retaken"
+    raw = db.get(StoredObject, "evidence/x.jpg")
+    assert raw is not None and b"retaken" not in raw.data
+    worker_side.delete("evidence/x.jpg")
+    worker_side.delete("evidence/x.jpg")
+    with pytest.raises(AdapterError):
+        worker_side.get("evidence/x.jpg")
+
+
+def test_registry_picks_db_storage() -> None:
+    assert build_adapters(Settings(**AUTO, storage_provider="db")).storage.name == "db"

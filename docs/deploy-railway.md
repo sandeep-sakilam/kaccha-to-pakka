@@ -25,7 +25,7 @@ Sandbox demo only; real owners' data belongs on the India-region VPS (`docs/depl
 | `PASSPORT_SIGNING_KEY` | base64 of 32 random bytes |
 | `METRICS_TOKEN` | random; needed in production for `/api/metrics` |
 | `DEMO_SEED` | `true` on `app` only, for the demo shops |
-| `STORAGE_PROVIDER` | `local` (photos are deleted after reading; the disk is not kept between deploys) |
+| `STORAGE_PROVIDER` | `db` on both services: the app and the worker run on separate machines with no shared disk, so photos go into PostgreSQL (encrypted, deleted after reading). With `local` the worker never sees the photo and every ledger read fails |
 
 Generate the random values with:
 
