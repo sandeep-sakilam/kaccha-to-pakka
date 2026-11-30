@@ -44,6 +44,15 @@ def decrypt(token: str) -> str:
     return AESGCM(_key()).decrypt(blob[:12], blob[12:], None).decode()
 
 
+def encrypt_bytes(plain: bytes) -> bytes:
+    nonce = os.urandom(12)
+    return nonce + AESGCM(_key()).encrypt(nonce, plain, None)
+
+
+def decrypt_bytes(blob: bytes) -> bytes:
+    return AESGCM(_key()).decrypt(blob[:12], blob[12:], None)
+
+
 class EncryptedString(TypeDecorator[str]):
     """Text column encrypted at the field level; transparent to application code."""
 

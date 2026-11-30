@@ -17,6 +17,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -461,3 +462,13 @@ class DailySale(TimestampMixin, Base):
     amount_paise: Mapped[int] = mapped_column(BigInteger)
     method: Mapped[str] = mapped_column(String(8))  # voice | typed | buttons
     actor_user_id: Mapped[str | None] = mapped_column(String(36))
+
+
+class StoredObject(TimestampMixin, Base):
+    """A file (photo, PDF) kept in the database, so the app and the worker see the same files
+    when they run on separate machines with no shared disk. Bytes are AES-GCM encrypted."""
+
+    __tablename__ = "stored_objects"
+    key: Mapped[str] = mapped_column(String(255), primary_key=True)
+    content_type: Mapped[str] = mapped_column(String(100))
+    data: Mapped[bytes] = mapped_column(LargeBinary)

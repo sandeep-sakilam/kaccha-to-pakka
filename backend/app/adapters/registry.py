@@ -19,7 +19,7 @@ from app.adapters.gateway import AIGateway
 from app.adapters.kyc import HttpKYC, KYCProvider, MockKYC
 from app.adapters.messaging import SMS, MetaWhatsApp, MockSMS, MockWhatsApp, Msg91SMS, WhatsApp
 from app.adapters.payments import CashfreeGateway, MockPaymentGateway, PaymentGateway
-from app.adapters.storage import LocalStorage, MemoryStorage, S3Storage, Storage
+from app.adapters.storage import DbStorage, LocalStorage, MemoryStorage, S3Storage, Storage
 from app.core.config import Settings, get_settings
 
 log = logging.getLogger(__name__)
@@ -85,6 +85,8 @@ def build_adapters(s: Settings) -> Adapters:
     storage: Storage
     if s.storage_provider == "memory":
         storage = MemoryStorage()
+    elif s.storage_provider == "db":
+        storage = DbStorage()
     elif s.storage_provider == "s3":
         storage = _pick(
             "real", lambda: S3Storage(s), lambda: LocalStorage(s.local_storage_dir), "storage"
